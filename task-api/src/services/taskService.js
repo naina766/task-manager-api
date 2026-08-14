@@ -6,11 +6,13 @@ const getAll = () => [...tasks];
 
 const findById = (id) => tasks.find((t) => t.id === id);
 
-const getByStatus = (status) => tasks.filter((t) => t.status.includes(status));
+const getByStatus = (status) => tasks.filter((t) => t.status === status);
 
-const getPaginated = (page, limit) => {
-  const offset = page * limit;
-  return tasks.slice(offset, offset + limit);
+const getPaginated = (page, limit, targetTasks = tasks) => {
+  const safePage = Math.max(1, parseInt(page) || 1);
+  const safeLimit = Math.max(1, parseInt(limit) || 10);
+  const offset = (safePage - 1) * safeLimit;
+  return targetTasks.slice(offset, offset + safeLimit);
 };
 
 const getStats = () => {
@@ -28,7 +30,7 @@ const getStats = () => {
   return { ...counts, overdue };
 };
 
-const create = ({ title, description = '', status = 'todo', priority = 'medium', dueDate = null }) => {
+const create = ({ title, description = '', status = 'todo', priority = 'medium', dueDate = null, assignee = null }) => {
   const task = {
     id: uuidv4(),
     title,
@@ -36,7 +38,8 @@ const create = ({ title, description = '', status = 'todo', priority = 'medium',
     status,
     priority,
     dueDate,
-    completedAt: null,
+    assignee: assignee || null,
+    completedAt: status === 'done' ? new Date().toISOString() : null,
     createdAt: new Date().toISOString(),
   };
   tasks.push(task);
@@ -47,7 +50,14 @@ const update = (id, fields) => {
   const index = tasks.findIndex((t) => t.id === id);
   if (index === -1) return null;
 
-  const updated = { ...tasks[index], ...fields };
+  const current = tasks[index];
+  const { id: _, createdAt: __, ...allowedFields } = fields;
+
+  const updated = {
+    ...current,
+    ...allowedFields,
+  };
+
   tasks[index] = updated;
   return updated;
 };
@@ -66,9 +76,22 @@ const completeTask = (id) => {
 
   const updated = {
     ...task,
-    priority: 'medium',
     status: 'done',
-    completedAt: new Date().toISOString(),
+    completedAt: task.completedAt || new Date().toISOString(),
+  };
+
+  const index = tasks.findIndex((t) => t.id === id);
+  tasks[index] = updated;
+  return updated;
+};
+
+const assignTask = (id, assignee) => {
+  const task = findById(id);
+  if (!task) return null;
+
+  const updated = {
+    ...task,
+    assignee: assignee.trim(),
   };
 
   const index = tasks.findIndex((t) => t.id === id);
@@ -90,5 +113,6 @@ module.exports = {
   update,
   remove,
   completeTask,
+  assignTask,
   _reset,
 };
